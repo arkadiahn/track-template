@@ -1,0 +1,37 @@
+name: Exploration ticket
+description: Find out what you need to know before you can plan the work
+title: "[Explore] "
+labels: ["exploration"]
+projects: ["arkadia/3"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What do you need to find out, and which decision does it feed?
+      placeholder: Choose a Kubernetes deployment tool for the platform.
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      description: What will you do to find it out?
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is included, and what is explicitly out of scope?
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected result
+      description: What will you hand over? For example, a one-page comparison in docs/.
+    validations:
+      required: true
