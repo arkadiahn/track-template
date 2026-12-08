@@ -2,7 +2,7 @@ name: Exploration ticket
 description: Find out what you need to know before you can plan the work
 title: "[Explore] "
 labels: ["exploration"]
-projects: ["arkadia/3"]
+projects: ["arkadiahn/3"]
 body:
   - type: textarea
     id: goal

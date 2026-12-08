@@ -6,7 +6,7 @@ on a branch, and finish it through a pull request that a classmate reviews.
 ## Day 1
 
 1. Install the GitHub CLI and sign in: `gh auth login`
-2. Clone your repo: `gh repo clone arkadia/<your-repo>`
+2. Clone your repo: `gh repo clone arkadiahn/<your-repo>`
 3. Run the setup once inside it: `bash setup.sh`
 
 ## Working on a ticket (example: #3)

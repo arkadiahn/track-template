@@ -2,7 +2,7 @@ name: Implementation ticket
 description: Build something you already know how to plan
 title: "[Build] "
 labels: ["implementation"]
-projects: ["arkadia/3"]
+projects: ["arkadiahn/3"]
 body:
   - type: textarea
     id: goal
