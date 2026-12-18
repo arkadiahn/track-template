@@ -1,5 +1,8 @@
 Closes #
 
+## Tickets in this topic
+<!-- For a topic: list its tickets, e.g. #12, #13, #15. Delete this section for a single ticket. -->
+
 ## What changed
 
 ## How to run or reproduce it
@@ -13,4 +16,4 @@ Closes #
 - [ ] It works as expected
 - [ ] Docs are complete; nothing important is missing
 
-For exploration tickets: is the information collected, are the conclusions clear, and can others use it?
+For a topic: also read the results of its exploration tickets. Are the conclusions clear, and do they support what was built?

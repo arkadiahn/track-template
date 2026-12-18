@@ -4,6 +4,10 @@ title: "[Explore] "
 labels: ["exploration"]
 projects: ["arkadiahn/3"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Exploration tickets need no branch and no pull request. When you're done, post the result as a comment on this ticket, then close it.
   - type: textarea
     id: goal
     attributes:
@@ -32,6 +36,6 @@ body:
     id: result
     attributes:
       label: Expected result
-      description: What will you hand over? For example, a one-page comparison in docs/.
+      description: What will you post as a comment on this ticket? For example a short comparison, a summary or a diagram.
     validations:
       required: true

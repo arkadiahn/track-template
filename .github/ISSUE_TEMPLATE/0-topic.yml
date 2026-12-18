@@ -1,0 +1,32 @@
+name: Topic ticket
+description: A folder for several tickets that are reviewed together, once
+title: "[Topic] "
+labels: ["topic"]
+projects: ["arkadiahn/3"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A topic holds no work of its own. After creating it, add its tickets with **Create sub-issue** at the bottom of the topic.
+        All tickets in a topic are worked on one topic branch and reviewed together in one pull request.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should the whole topic achieve?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is included, and what is explicitly out of scope?
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected result
+      description: How will you show that the topic is done?
+    validations:
+      required: true
