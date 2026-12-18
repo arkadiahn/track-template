@@ -1,0 +1,57 @@
+name: Done guard
+on:
+  issues:
+    types: [closed]
+permissions:
+  issues: write
+jobs:
+  guard:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'topic') ||
+      contains(github.event.issue.labels.*.name, 'implementation')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check how the ticket was closed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          IS_TOPIC: ${{ contains(github.event.issue.labels.*.name, 'topic') }}
+        run: |
+          OWNER="${GITHUB_REPOSITORY%/*}"; REPO="${GITHUB_REPOSITORY#*/}"
+          info=$(gh api graphql -F owner="$OWNER" -F repo="$REPO" -F num="$NUM" -f query='
+            query($owner:String!,$repo:String!,$num:Int!){
+              repository(owner:$owner,name:$repo){
+                issue(number:$num){
+                  parent { number }
+                  timelineItems(last:1, itemTypes:[CLOSED_EVENT]){
+                    nodes { ... on ClosedEvent { closer { __typename ... on PullRequest { merged } } } }
+                  }
+                }
+              }
+            }')
+
+          merged=$(echo "$info" | jq -r '.data.repository.issue.timelineItems.nodes[0].closer.merged // false')
+          parent=$(echo "$info" | jq -r '.data.repository.issue.parent.number // empty')
+
+          if [ "$merged" = "true" ]; then
+            echo "Closed by a merged pull request: OK"; exit 0
+          fi
+          if [ "$IS_TOPIC" != "true" ] && [ -n "$parent" ]; then
+            echo "Implementation ticket inside topic #$parent: OK"; exit 0
+          fi
+          if [ "$IS_TOPIC" = "true" ]; then
+            approved=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUM/comments" --paginate \
+              --jq "[.[] | select(.user.login != \"$AUTHOR\") | select(.body | test(\"^\\\\s*Review: approved\"; \"i\"))] | length")
+            if [ "${approved:-0}" -gt 0 ]; then
+              echo "Topic approved in a comment: OK"; exit 0
+            fi
+          fi
+
+          gh issue reopen "$NUM" --repo "$GITHUB_REPOSITORY"
+          if [ "$IS_TOPIC" = "true" ]; then
+            msg="Reopened: a topic is only done when its pull request is approved and merged, or (for a topic with only exploration tickets) when a classmate has commented \`Review: approved\`."
+          else
+            msg="Reopened: an implementation ticket is only done when its pull request is approved and merged (\`Closes #$NUM\` in the pull request)."
+          fi
+          gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body "$msg"
