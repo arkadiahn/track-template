@@ -1,7 +1,7 @@
 name: Done guard
 on:
   issues:
-    types: [closed]
+    types: [closed, reopened]
 permissions:
   issues: write
 jobs:
@@ -11,47 +11,73 @@ jobs:
       contains(github.event.issue.labels.*.name, 'implementation')
     runs-on: ubuntu-latest
     steps:
-      - name: Check how the ticket was closed
+      - name: Check the ticket
         env:
           GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ github.event.action }}
           NUM: ${{ github.event.issue.number }}
           AUTHOR: ${{ github.event.issue.user.login }}
           IS_TOPIC: ${{ contains(github.event.issue.labels.*.name, 'topic') }}
         run: |
-          OWNER="${GITHUB_REPOSITORY%/*}"; REPO="${GITHUB_REPOSITORY#*/}"
+          R="$GITHUB_REPOSITORY"; OWNER="${R%/*}"; REPO="${R#*/}"
           info=$(gh api graphql -F owner="$OWNER" -F repo="$REPO" -F num="$NUM" -f query='
             query($owner:String!,$repo:String!,$num:Int!){
               repository(owner:$owner,name:$repo){
                 issue(number:$num){
-                  parent { number }
+                  parent { number state }
+                  subIssues(first:100){ nodes { number state labels(first:20){ nodes { name } } } }
                   timelineItems(last:1, itemTypes:[CLOSED_EVENT]){
                     nodes { ... on ClosedEvent { closer { __typename ... on PullRequest { merged } } } }
                   }
                 }
               }
             }')
-
           merged=$(echo "$info" | jq -r '.data.repository.issue.timelineItems.nodes[0].closer.merged // false')
           parent=$(echo "$info" | jq -r '.data.repository.issue.parent.number // empty')
+          parent_state=$(echo "$info" | jq -r '.data.repository.issue.parent.state // empty')
+          # implementation tickets inside this topic, by state
+          subs() { echo "$info" | jq -r --arg st "$1" '.data.repository.issue.subIssues.nodes[]
+            | select(.state == $st) | select([.labels.nodes[].name] | index("implementation")) | .number'; }
 
-          if [ "$merged" = "true" ]; then
-            echo "Closed by a merged pull request: OK"; exit 0
+          reopen() { gh issue reopen "$1" --repo "$R" > /dev/null; gh issue comment "$1" --repo "$R" --body "$2" > /dev/null; echo "Reopened #$1"; }
+
+          # --- A topic was reopened: its tickets reopen with it
+          if [ "$ACTION" = "reopened" ]; then
+            [ "$IS_TOPIC" = "true" ] || exit 0
+            for n in $(subs CLOSED); do
+              reopen "$n" "Reopened together with its topic #$NUM."
+            done
+            exit 0
           fi
-          if [ "$IS_TOPIC" != "true" ] && [ -n "$parent" ]; then
-            echo "Implementation ticket inside topic #$parent: OK"; exit 0
-          fi
+
+          # --- A topic was closed
           if [ "$IS_TOPIC" = "true" ]; then
-            approved=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUM/comments" --paginate \
-              --jq "[.[] | select(.user.login != \"$AUTHOR\") | select(.body | test(\"^\\\\s*Review: approved\"; \"i\"))] | length")
-            if [ "${approved:-0}" -gt 0 ]; then
-              echo "Topic approved in a comment: OK"; exit 0
+            ok=false
+            [ "$merged" = "true" ] && ok=true
+            if [ "$ok" = "false" ]; then
+              approved=$(gh api "repos/$R/issues/$NUM/comments" --paginate \
+                --jq "[.[] | select(.user.login != \"$AUTHOR\") | select(.body | test(\"^\\\\s*Review: approved\"; \"i\"))] | length")
+              [ "${approved:-0}" -gt 0 ] && ok=true
             fi
+            if [ "$ok" = "true" ]; then
+              for n in $(subs OPEN); do
+                gh issue close "$n" --repo "$R" --reason completed \
+                  --comment "Closed together with its topic #$NUM." > /dev/null && echo "Closed #$n"
+              done
+              exit 0
+            fi
+            reopen "$NUM" "Reopened: a topic is only done when its pull request is approved and merged, or (for a topic with only exploration tickets) when a classmate has commented \`Review: approved\`."
+            for n in $(subs CLOSED); do
+              reopen "$n" "Reopened together with its topic #$NUM."
+            done
+            exit 0
           fi
 
-          gh issue reopen "$NUM" --repo "$GITHUB_REPOSITORY"
-          if [ "$IS_TOPIC" = "true" ]; then
-            msg="Reopened: a topic is only done when its pull request is approved and merged, or (for a topic with only exploration tickets) when a classmate has commented \`Review: approved\`."
-          else
-            msg="Reopened: an implementation ticket is only done when its pull request is approved and merged (\`Closes #$NUM\` in the pull request)."
+          # --- An implementation ticket was closed
+          if [ -n "$parent" ]; then
+            [ "$parent_state" = "CLOSED" ] && exit 0
+            reopen "$NUM" "Reopened: tickets inside a topic close together with their topic #$parent, once the topic's pull request is merged."
+            exit 0
           fi
-          gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body "$msg"
+          [ "$merged" = "true" ] && { echo "Closed by a merged pull request: OK"; exit 0; }
+          reopen "$NUM" "Reopened: an implementation ticket is only done when its pull request is approved and merged (\`Closes #$NUM\` in the pull request)."
